@@ -57,3 +57,29 @@ QUnit.test( 'it handles unknown instruments', ( assert ) => {
 
 	assert.true( i instanceof mw.testKitchen.UnsampledInstrument );
 } );
+
+QUnit.test( 'it returns the same instance for the same instrument name', ( assert ) => {
+	assert.strictEqual(
+		mw.testKitchen.getInstrument( 'my-awesome-instrument' ),
+		mw.testKitchen.getInstrument( 'my-awesome-instrument' )
+	);
+	assert.strictEqual(
+		mw.testKitchen.getInstrument( 'foo' ),
+		mw.testKitchen.getInstrument( 'foo' )
+	);
+} );
+
+QUnit.test( 'it returns different instances for different instrument names', ( assert ) => {
+	assert.notStrictEqual(
+		mw.testKitchen.getInstrument( 'my-awesome-instrument' ),
+		mw.testKitchen.getInstrument( 'my-awesome-instrument-without-sample' )
+	);
+} );
+
+QUnit.test( 'it returns a new instance after the config changes', ( assert ) => {
+	const i = mw.testKitchen.getInstrument( 'my-awesome-instrument' );
+
+	mw.testKitchen.resetConfig();
+
+	assert.notStrictEqual( mw.testKitchen.getInstrument( 'my-awesome-instrument' ), i );
+} );

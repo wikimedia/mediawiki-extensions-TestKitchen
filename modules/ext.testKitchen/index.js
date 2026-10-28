@@ -43,6 +43,13 @@ const eventFactory = new EventFactory( contextualAttributesFactory );
 const exposureLogTracker = new ExposureLogTracker();
 
 /**
+ * @type {Map<string,mw.testKitchen.InstrumentInterface>}
+ *
+ * @ignore
+ */
+const instruments = new Map();
+
+/**
  * Creates a new {@link mw.testKitchen.ExperimentInterface} instance given the experiment name and
  * an enrollment config.
  *
@@ -246,19 +253,14 @@ function isInstrumentInSample( instrumentSamplingConfig ) {
 }
 
 /**
- * Gets details of an instrument.
+ * Returns always a new InstrumentInterface instance for the given instrument name
  *
- * This method always returns an instance of {@link mw.testKitchen.InstrumentInterface} that can:
- *
- * 1. Determine whether the instrument is in-sample
- * 2. Send analytics events
- *
- * @memberof mw.testKitchen
+ * @ignore
  *
  * @param {string} instrumentName
  * @return {mw.testKitchen.InstrumentInterface}
  */
-function getInstrument( instrumentName ) {
+function newInstrument( instrumentName ) {
 	const instrumentConfig = config.instrumentConfigs[ instrumentName ];
 
 	if (
@@ -277,6 +279,31 @@ function getInstrument( instrumentName ) {
 		instrumentName,
 		instrumentConfig
 	);
+}
+
+/**
+ * Gets details of an instrument.
+ *
+ * This method always returns an instance of {@link mw.testKitchen.InstrumentInterface} that can:
+ *
+ * 1. Determine whether the instrument is in-sample
+ * 2. Send analytics events
+ *
+ * All calls with the same instrument name return the same instance. Thus, all events that the
+ * instrument sends on a page share one `funnel_event_sequence_position` sequence, even if
+ * different components send them.
+ *
+ * @memberof mw.testKitchen
+ *
+ * @param {string} instrumentName
+ * @return {mw.testKitchen.InstrumentInterface}
+ */
+function getInstrument( instrumentName ) {
+	if ( !instruments.has( instrumentName ) ) {
+		instruments.set( instrumentName, newInstrument( instrumentName ) );
+	}
+
+	return instruments.get( instrumentName );
 }
 
 // ---
@@ -332,6 +359,7 @@ if ( window.QUnit ) {
 		 */
 		setConfig( newConfig ) {
 			config = newConfig;
+			instruments.clear();
 		},
 
 		/**
@@ -339,6 +367,7 @@ if ( window.QUnit ) {
 		 */
 		resetConfig() {
 			config = originalConfig;
+			instruments.clear();
 		},
 
 		useFakeExperiments,
