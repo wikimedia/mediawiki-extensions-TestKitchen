@@ -24,7 +24,12 @@ module.exports = defineConfig( [
 	globalIgnores( [
 		// Build
 		'vendor/',
-		'**/docs/'
+		'**/docs/',
+
+		// Language files written automatically by TranslateWiki
+		'**/i18n/**/*.json',
+		'!**/i18n/**/en.json',
+		'!**/i18n/**/qqq.json'
 	] ),
 
 	{
