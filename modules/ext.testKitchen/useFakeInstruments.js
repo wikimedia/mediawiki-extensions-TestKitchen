@@ -1,5 +1,3 @@
-/* eslint-env qunit */
-
 const { UnsampledInstrument } = require( './Instrument.js' );
 
 let globalEventCount;

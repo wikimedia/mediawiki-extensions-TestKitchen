@@ -1,5 +1,3 @@
-/* eslint-env qunit */
-
 const { UnenrolledExperiment, OverriddenExperiment } = require( './Experiment.js' );
 const applyExclusionCheck = require( './eligibility.js' );
 
