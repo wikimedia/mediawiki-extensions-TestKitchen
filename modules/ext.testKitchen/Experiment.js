@@ -276,13 +276,12 @@ function prepareInteractionData( experimentConfig, interactionData, coordinator 
 }
 
 /**
- * @private
- * @ignore
- *
  * Concat per event contextual attributes to the ones defined in the experiment configuration and return the result
  * @param {string[]} configuredContextualAttributes
  * @param {string[]} perEventContextualAttributes
  * @return {string[]}
+ *
+ * @ignore
  */
 function prepareContextualAttributes( configuredContextualAttributes, perEventContextualAttributes ) {
 	let contextualAttributes = configuredContextualAttributes || [];

@@ -104,14 +104,18 @@
 				"Experiment.js",
 				"eligibility.js",
 				"Instrument.js",
-				"enrollmentConfig.js",
 				{
 					"name": "config.json",
 					"callback": "MediaWiki\\Extension\\TestKitchen\\ResourceLoader\\Hooks::getConfigForTestKitchenModule"
 				},
 				"useFakeExperiments.js",
 				"useFakeInstruments.js",
-				"ExposureLogTracker.js"
+				"ExposureLogTracker.js",
+				"enrollmentAuthority/index.js",
+				"enrollmentAuthority/testKitchen.js",
+				"enrollmentAuthority/overrides.js",
+				"enrollmentAuthority/utils.js",
+				"enrollmentAuthority/Registry.js"
 			],
 			"dependencies": [
 				"mediawiki.user",
@@ -134,7 +138,10 @@
 			"ext.testKitchen/useFakeExperiments.test.js",
 			"ext.testKitchen/useFakeInstruments.test.js",
 			"ext.testKitchen/ExposureLogTracker.test.js",
-			"ext.testKitchen/enrollmentConfig.test.js"
+			"ext.testKitchen/enrollmentAuthority/Registry.test.js",
+			"ext.testKitchen/enrollmentAuthority/utils.test.js",
+			"ext.testKitchen/enrollmentAuthority/overrides.test.js",
+			"ext.testKitchen/enrollmentAuthority/testKitchen.test.js"
 		],
 		"dependencies": [
 			"ext.testKitchen"
