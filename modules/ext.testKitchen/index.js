@@ -8,13 +8,12 @@ const { Instrument, UnsampledInstrument } = require( './Instrument.js' );
 const ExposureLogTracker = require( './ExposureLogTracker.js' );
 const applyExclusionCheck = require( './eligibility.js' );
 const {
+	Registry,
+	testKitchen,
 	overrideExperimentGroup,
 	clearExperimentOverride,
-	clearExperimentOverrides,
-	getAsync,
-	getMatchingAsync,
-	reset: resetEnrollmentConfigs
-} = require( './enrollmentConfig.js' );
+	clearExperimentOverrides
+} = require( './enrollmentAuthority/index.js' );
 
 const SCHEMA_ID = '/analytics/product_metrics/web/base/2.2.0';
 
@@ -42,6 +41,9 @@ let config = require( './config.json' );
 const contextualAttributesFactory = new ContextualAttributesFactory();
 const eventFactory = new EventFactory( contextualAttributesFactory );
 const exposureLogTracker = new ExposureLogTracker();
+const registry = new Registry();
+
+registry.register( testKitchen.NAME, testKitchen.callback );
 
 /**
  * @type {Map<string,mw.testKitchen.InstrumentInterface>}
@@ -187,11 +189,14 @@ function newExperiment( enrollmentConfig ) {
  * @return {Promise<mw.testKitchen.ExperimentInterface>}
  */
 function getExperiment( experimentName, getExclusion ) {
-	return getAsync( experimentName ).then( ( enrollmentConfig ) => applyExclusionCheck(
-		newExperiment( enrollmentConfig ),
-		getExclusion,
-		!!( enrollmentConfig && enrollmentConfig.is_override )
-	) );
+	return registry.getEnrollmentConfig( experimentName )
+		.then(
+			( enrollmentConfig ) => applyExclusionCheck(
+				newExperiment( enrollmentConfig ),
+				getExclusion,
+				!!( enrollmentConfig && enrollmentConfig.is_override )
+			)
+		);
 }
 
 /**
@@ -224,7 +229,7 @@ function getExperiment( experimentName, getExclusion ) {
  * @return {Promise<mw.testKitchen.ExperimentInterface[]>}
  */
 function getExperimentsByPrefix( experimentNamePrefix ) {
-	return getMatchingAsync( experimentNamePrefix )
+	return registry.getMatchingEnrollmentConfigs( experimentNamePrefix )
 		.then( ( matching ) => matching.map( newExperiment ) );
 }
 
@@ -235,17 +240,77 @@ function getExperimentsByPrefix( experimentNamePrefix ) {
  * Currently, this method is only used by
  * [the Client Error Logging instrument in WikimediaEvents][0].
  *
- * @package
- *
  * [0]: https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/extensions/WikimediaEvents/+/refs/heads/master/OWNERS.md#client-error-logging
  *
- * @return {Object}
+ * @method getAssignments
  * @memberof mw.testKitchen
+ *
+ * @package
+ *
+ * @return {Promise<Object<string,string>>}
  */
 function getAssignments() {
-	const userExperiments = mw.config.get( 'wgTestKitchenUserExperiments' );
+	return registry.getAssignments();
+}
 
-	return userExperiments ? Object.assign( {}, userExperiments.assigned ) : {};
+/**
+ * Registers an enrollment authority.
+ *
+ * NOTE: Please discuss registering an enrollment authority with the Experiment Platform team in the
+ * #talk-to-experiment-platform Slack channel.
+ *
+ * An enrollment authority is an object that manages the enrollment of the user in experiments with
+ * a subject identifier type for which it is responsible. For example, Test Kitchen registers an
+ * enrollment authority that manages the enrollment of a user that is enrolled into experiments with
+ * their Edge Unique or their central user ID.
+ *
+ * When the enrollment authority is registered, the callback is invoked immediately. The return
+ * value of the callback is used when getting details of an experiment using
+ * {@link mw.testKitchen.getExperiment()} etc.
+ *
+ * ```javascript
+ * mw.testKitchen.registerEnrollmentAuthority(
+ *   'my-awesome-enrollment-authority',
+ *   () => ( {
+ *     'my-awesome-experiment': {
+ *       assigned: 'control',
+ *       is_override: false,
+ *       subject_id: '0x0ff1ce'
+ *     }
+ *   } )
+ * );
+ * ```
+ *
+ * Asynchronous callbacks are also supported:
+ *
+ * ```javascript
+ * mw.testKitchen.registerEnrollmentAuthority(
+ *   'my-other-awesome-enrollment-authority',
+ *   () => return doBackgroundWork().then(
+ *     () => ( {
+ *       'my-other-awesome-experiment': {
+ *         assigned: 'treatment',
+ *         is_override: false,
+ *         subject_id: '0xc0ffee'
+ *     } )
+ *   )
+ * );
+ * ```
+ *
+ * @method registerEnrollmentAuthority
+ * @memberof mw.testKitchen
+ *
+ * @package
+ *
+ * @param {string} subjectIdentifierType The subject identifier type that the enrollment authority
+ * @param {Function} callback
+ * @return {Promise<void>} A promise that resolves when the enrollment authority has made its first
+ *  update
+ * @throws {Error} When an enrollment authority has already been registered for the subject
+ *  identifier type
+ */
+function registerEnrollmentAuthority( subjectIdentifierType, callback ) {
+	return registry.register( subjectIdentifierType, callback );
 }
 
 // ---
@@ -339,6 +404,7 @@ mw.testKitchen = {
 	getExperiment,
 	getExperimentsByPrefix,
 	getAssignments,
+	registerEnrollmentAuthority,
 	getInstrument,
 	overrideExperimentGroup,
 	clearExperimentOverride,
@@ -350,6 +416,7 @@ mw.testKitchen = {
  * @borrows mw.testKitchen.getExperiment as getExperiment
  * @borrows mw.testKitchen.getExperimentsByPrefix as getExperimentsByPrefix
  * @borrows mw.testKitchen.getAssignments as getAssignments
+ * @borrows mw.testKitchen.registerEnrollmentAuthority as registerEnrollmentAuthority
  * @borrows mw.testKitchen.getInstrument as getInstrument
  * @borrows mw.testKitchen.overrideExperimentGroup as overrideExperimentGroup
  * @borrows mw.testKitchen.clearExperimentOverride as clearExperimentOverride
@@ -395,8 +462,6 @@ if ( window.QUnit ) {
 		},
 
 		useFakeExperiments,
-		useFakeInstruments,
-
-		resetEnrollmentConfigs
+		useFakeInstruments
 	} );
 }
