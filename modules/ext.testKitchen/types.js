@@ -88,6 +88,23 @@
 // ---
 
 /**
+ * The result of an experiment-specific eligibility check.
+ *
+ * @typedef {Object} mw.testKitchen.Exclusion
+ * @property {boolean} isUserExcluded
+ * @property {string} [exclusionReason] Sent as `action_context.reason`
+ * @property {Object} [interactionData] Additional data for the `eligibility_check_fail` event
+ * @property {boolean} [sendFailEvent=true] Set to false if another component sends the
+ *  `eligibility_check_fail` event for this experiment, e.g. the other SDK
+ */
+
+/**
+ * @typedef {function(): (mw.testKitchen.Exclusion|null|undefined)} mw.testKitchen.ExclusionCheck
+ */
+
+// ---
+
+/**
  * An instrumentation module that can be used in the context of both product health measurements,
  * "instruments", or experiments.
  *

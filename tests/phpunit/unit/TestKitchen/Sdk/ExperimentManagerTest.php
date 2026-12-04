@@ -18,7 +18,9 @@ use MediaWiki\Request\WebRequest;
 use MediaWiki\User\CentralId\CentralIdLookup;
 use MediaWiki\User\UserIdentityValue;
 use MediaWikiUnitTestCase;
+use PHPUnit\Framework\Assert;
 use Psr\Log\LoggerInterface;
+use RuntimeException;
 use Wikimedia\Assert\ParameterAssertionException;
 use Wikimedia\Stats\StatsFactory;
 use Wikimedia\Stats\UnitTestingHelper;
@@ -579,6 +581,171 @@ class ExperimentManagerTest extends MediaWikiUnitTestCase {
 
 		$experiment = $this->experimentManager->getExperiment( $experimentName );
 		$experiment->send( 'some-action' );
+	}
+
+	/**
+	 * Sets up the enrollments for one experiment and passes them to the experiment manager.
+	 */
+	private function setUpEnrollment( string $experimentName, bool $isOverride ): void {
+		$request = new FauxRequest();
+		$enrollments = new EnrollmentResultBuilder();
+		$enrollments->addExperiment( $experimentName, $isOverride ? 'overridden' : 'subject-123' );
+		$enrollments->addAssignment( $experimentName, 'treatment', $isOverride );
+
+		$this->configsFetcher->method( 'getExperimentConfigs' )
+			->willReturn( [ $experimentName => $this->makeExperimentConfig( $experimentName ) ] );
+
+		$this->requestEnrollmentsProcessor->method( 'process' )
+			->willReturn( $enrollments );
+
+		$this->experimentManager->setRequest( $request );
+	}
+
+	public function testGetExperimentReturnsExperimentWhenUserIsNotExcluded(): void {
+		$this->setUpEnrollment( 'eligible', false );
+
+		$this->eventSender->expects( $this->never() )->method( 'sendEvent' );
+
+		$checkCalls = 0;
+		$actual = $this->experimentManager->getExperiment(
+			'eligible',
+			static function ( ...$args ) use ( &$checkCalls ) {
+				$checkCalls++;
+				// The check does not get the assigned group.
+				Assert::assertSame( [], $args );
+				return [ 'isUserExcluded' => false ];
+			}
+		);
+
+		$this->assertSame( 1, $checkCalls );
+		$this->assertInstanceOf( Experiment::class, $actual );
+		$this->assertNotInstanceOf( UnenrolledExperiment::class, $actual );
+		$this->assertSame( 'treatment', $actual->getAssignedGroup() );
+	}
+
+	public function testGetExperimentUnenrollsAndSendsEventWhenUserIsExcluded(): void {
+		$this->setUpEnrollment( 'ineligible', false );
+
+		$this->eventFactory->expects( $this->once() )
+			->method( 'newEvent' )
+			->with(
+				$this->anything(),
+				$this->anything(),
+				$this->anything(),
+				'eligibility_check_fail',
+				$this->callback( static function ( array $interactionData ): bool {
+					return $interactionData['action_context'] === [ 'reason' => 'edit_count' ] &&
+						$interactionData['performer'] === [ 'edit_count' => 200 ] &&
+						$interactionData['experiment']['enrolled'] === 'ineligible';
+				} )
+			)
+			->willReturn( [] );
+		$this->eventSender->expects( $this->once() )->method( 'sendEvent' );
+
+		$actual = $this->experimentManager->getExperiment(
+			'ineligible',
+			static fn () => [
+				'isUserExcluded' => true,
+				'exclusionReason' => 'edit_count',
+				'interactionData' => [ 'performer' => [ 'edit_count' => 200 ] ],
+			]
+		);
+
+		$this->assertInstanceOf( UnenrolledExperiment::class, $actual );
+		$this->assertNull( $actual->getAssignedGroup() );
+	}
+
+	public function testGetExperimentDoesNotSendEventWhenSendFailEventIsFalse(): void {
+		$this->setUpEnrollment( 'silent-exclusion', false );
+
+		$this->eventSender->expects( $this->never() )->method( 'sendEvent' );
+
+		$actual = $this->experimentManager->getExperiment(
+			'silent-exclusion',
+			static fn () => [
+				'isUserExcluded' => true,
+				'exclusionReason' => 'edit_count',
+				'sendFailEvent' => false,
+			]
+		);
+
+		$this->assertInstanceOf( UnenrolledExperiment::class, $actual );
+	}
+
+	public function testGetExperimentUnenrollsWhenCheckThrows(): void {
+		$this->setUpEnrollment( 'broken-check', false );
+
+		$exception = new RuntimeException( 'Broken check' );
+
+		$this->logger->expects( $this->once() )
+			->method( 'error' )
+			->with(
+				'broken-check: The eligibility check threw an exception',
+				[
+					'experiment' => 'broken-check',
+					'exception' => $exception,
+				]
+			);
+		$this->eventFactory->expects( $this->once() )
+			->method( 'newEvent' )
+			->with(
+				$this->anything(),
+				$this->anything(),
+				$this->anything(),
+				'eligibility_check_fail',
+				$this->callback( static function ( array $interactionData ): bool {
+					return $interactionData['action_context'] === [ 'reason' => 'eligibility_check_error' ];
+				} )
+			)
+			->willReturn( [] );
+		$this->eventSender->expects( $this->once() )->method( 'sendEvent' );
+
+		$actual = $this->experimentManager->getExperiment(
+			'broken-check',
+			static function () use ( $exception ) {
+				throw $exception;
+			}
+		);
+
+		$this->assertInstanceOf( UnenrolledExperiment::class, $actual );
+	}
+
+	public function testGetExperimentDoesNotCallCheckWhenUserIsNotEnrolled(): void {
+		$this->configsFetcher->method( 'getExperimentConfigs' )
+			->willReturn( [ 'not-enrolled' => $this->makeExperimentConfig( 'not-enrolled' ) ] );
+
+		$actual = $this->experimentManager->getExperiment(
+			'not-enrolled',
+			function () {
+				$this->fail( 'The check must not be called' );
+			}
+		);
+
+		$this->assertInstanceOf( UnenrolledExperiment::class, $actual );
+	}
+
+	public function testGetExperimentIgnoresCheckWhenEnrollmentIsOverridden(): void {
+		$this->setUpEnrollment( 'overridden-ineligible', true );
+
+		$this->eventSender->expects( $this->never() )->method( 'sendEvent' );
+		$this->logger->expects( $this->once() )
+			->method( 'info' )
+			->with(
+				'overridden-ineligible: The enrolment for this experiment has been overridden. ' .
+				'Without the override, the user would not be eligible',
+				[
+					'experiment' => 'overridden-ineligible',
+					'reason' => 'edit_count',
+				]
+			);
+
+		$actual = $this->experimentManager->getExperiment(
+			'overridden-ineligible',
+			static fn () => [ 'isUserExcluded' => true, 'exclusionReason' => 'edit_count' ]
+		);
+
+		$this->assertInstanceOf( OverriddenExperiment::class, $actual );
+		$this->assertSame( 'treatment', $actual->getAssignedGroup() );
 	}
 
 	/**

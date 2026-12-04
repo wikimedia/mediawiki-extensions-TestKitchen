@@ -10,6 +10,7 @@ use MediaWiki\Request\WebRequest;
 use MediaWiki\User\CentralId\CentralIdLookup;
 use MediaWiki\User\UserIdentity;
 use Psr\Log\LoggerInterface;
+use Throwable;
 use Wikimedia\Assert\Assert;
 use Wikimedia\Stats\StatsFactory;
 
@@ -25,6 +26,8 @@ class ExperimentManager implements
 
 	private const COORDINATOR_FORCED = 'forced';
 	private const COORDINATOR_DEFAULT = 'default';
+
+	private const EXCLUSION_REASON_CHECK_ERROR = 'eligibility_check_error';
 
 	private EnrollmentResultBuilder $enrollments;
 	private array $enrollmentResult;
@@ -88,7 +91,7 @@ class ExperimentManager implements
 	/**
 	 * @inheritDoc
 	 */
-	public function getExperiment( string $experimentName ): ExperimentInterface {
+	public function getExperiment( string $experimentName, ?callable $getExclusion = null ): ExperimentInterface {
 		$experiments = $this->configsFetcher->getExperimentConfigs();
 
 		$enrolledExperiments = $this->enrollmentResult['enrolled'] ?? [];
@@ -100,6 +103,19 @@ class ExperimentManager implements
 		$experimentConfig = $experiments[$experimentName] ?? null;
 
 		if ( $isOverridden ) {
+			$exclusion = $this->runExclusionCheck( $experimentName, $getExclusion );
+
+			if ( $exclusion ) {
+				$this->logger->info(
+					$experimentName . ': The enrolment for this experiment has been overridden. ' .
+					'Without the override, the user would not be eligible',
+					[
+						'experiment' => $experimentName,
+						'reason' => $exclusion['exclusionReason'] ?? null,
+					]
+				);
+			}
+
 			return $this->newOverriddenExperiment( $experimentName, $experimentConfig );
 		}
 
@@ -135,8 +151,56 @@ class ExperimentManager implements
 		}
 
 		$experimentConfig = $experiments[ $experimentName ];
+		$experiment = $this->newExperiment( $experimentName, $experimentConfig );
 
-		return $this->newExperiment( $experimentName, $experimentConfig );
+		$exclusion = $this->runExclusionCheck( $experimentName, $getExclusion );
+
+		if ( $exclusion ) {
+			if ( $exclusion['sendFailEvent'] ?? true ) {
+				$interactionData = $exclusion['interactionData'] ?? [];
+
+				if ( isset( $exclusion['exclusionReason'] ) ) {
+					$interactionData['action_context'] = [ 'reason' => $exclusion['exclusionReason'] ];
+				}
+
+				$experiment->send( 'eligibility_check_fail', $interactionData );
+			}
+
+			return $this->newUnenrolledExperiment( $experimentConfig );
+		}
+
+		return $experiment;
+	}
+
+	/**
+	 * Calls the experiment-specific eligibility check. If the check throws, then the user is excluded, because a
+	 * broken check must not let ineligible users into the experiment.
+	 *
+	 * @return array|null The exclusion, or null if the user is not excluded
+	 */
+	private function runExclusionCheck( string $experimentName, ?callable $getExclusion ): ?array {
+		if ( !$getExclusion ) {
+			return null;
+		}
+
+		try {
+			$exclusion = $getExclusion();
+		} catch ( Throwable $exception ) {
+			$this->logger->error(
+				$experimentName . ': The eligibility check threw an exception',
+				[
+					'experiment' => $experimentName,
+					'exception' => $exception,
+				]
+			);
+
+			return [
+				'isUserExcluded' => true,
+				'exclusionReason' => self::EXCLUSION_REASON_CHECK_ERROR,
+			];
+		}
+
+		return ( $exclusion['isUserExcluded'] ?? false ) ? $exclusion : null;
 	}
 
 	public function getEnrollments(): EnrollmentResultBuilder {

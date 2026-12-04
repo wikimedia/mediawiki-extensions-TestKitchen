@@ -102,6 +102,7 @@
 				"EventFactory.js",
 				"internalEventSender.js",
 				"Experiment.js",
+				"eligibility.js",
 				"Instrument.js",
 				"enrollmentConfig.js",
 				{
@@ -128,6 +129,7 @@
 			"ext.testKitchen/EventFactory.test.js",
 			"ext.testKitchen/internalEventSender.test.js",
 			"ext.testKitchen/Experiment.test.js",
+			"ext.testKitchen/eligibility.test.js",
 			"ext.testKitchen/Instrument.test.js",
 			"ext.testKitchen/useFakeExperiments.test.js",
 			"ext.testKitchen/useFakeInstruments.test.js",

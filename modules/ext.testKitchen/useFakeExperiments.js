@@ -1,6 +1,7 @@
 /* eslint-env qunit */
 
 const { UnenrolledExperiment, OverriddenExperiment } = require( './Experiment.js' );
+const applyExclusionCheck = require( './eligibility.js' );
 
 let globalEventCount;
 
@@ -68,12 +69,12 @@ function useFakeExperiments() {
 	// created using stubExperiment() below.
 	const oldGetExperiment = mw.testKitchen.getExperiment;
 
-	mw.testKitchen.getExperiment = ( experimentName ) => {
+	mw.testKitchen.getExperiment = ( experimentName, getExclusion ) => {
 		if ( !experiments.has( experimentName ) ) {
 			return new UnenrolledExperiment();
 		}
 
-		return experiments.get( experimentName );
+		return applyExclusionCheck( experiments.get( experimentName ), getExclusion, false );
 	};
 
 	const result = {

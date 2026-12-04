@@ -6,6 +6,7 @@ const EventFactory = require( './EventFactory.js' );
 const internalEventSender = require( './internalEventSender.js' );
 const { Instrument, UnsampledInstrument } = require( './Instrument.js' );
 const ExposureLogTracker = require( './ExposureLogTracker.js' );
+const applyExclusionCheck = require( './eligibility.js' );
 const {
 	overrideExperimentGroup,
 	clearExperimentOverride,
@@ -160,14 +161,37 @@ function newExperiment( enrollmentConfig ) {
  *     }
  *   } );
  *
+ * @example
+ * // Exclude users with many edits. Excluded users send an "eligibility_check_fail" event and
+ * // get an unenrolled experiment.
+ * mw.testKitchen.getExperiment( 'my-awesome-experiment', () => {
+ *   const editCount = mw.config.get( 'wgUserEditCount' );
+ *   return {
+ *     isUserExcluded: editCount > 150,
+ *     exclusionReason: 'edit_count',
+ *     interactionData: { performer: { edit_count: editCount } }
+ *   };
+ * } ).then( ( e ) => {
+ *   // ...
+ * } );
+ *
  * @method getExperiment
  * @memberof mw.testKitchen
  *
  * @param {string} experimentName The experiment name
+ * @param {mw.testKitchen.ExclusionCheck} [getExclusion] Experiment-specific eligibility check.
+ *  It is called only if the user is enrolled. It does not get the assigned group, so that the
+ *  same users are excluded from all groups. If the enrollment is overridden, then the result is
+ *  logged and ignored. If it throws, then the user is excluded with the reason
+ *  "eligibility_check_error".
  * @return {Promise<mw.testKitchen.ExperimentInterface>}
  */
-function getExperiment( experimentName ) {
-	return getAsync( experimentName ).then( newExperiment );
+function getExperiment( experimentName, getExclusion ) {
+	return getAsync( experimentName ).then( ( enrollmentConfig ) => applyExclusionCheck(
+		newExperiment( enrollmentConfig ),
+		getExclusion,
+		!!( enrollmentConfig && enrollmentConfig.is_override )
+	) );
 }
 
 /**
