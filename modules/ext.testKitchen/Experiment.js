@@ -128,7 +128,9 @@ class UnenrolledExperiment {
 	}
 
 	// eslint-disable-next-line no-unused-vars
-	isAssignedGroup( ...groups ) {}
+	isAssignedGroup( ...groups ) {
+		return false;
+	}
 
 	// eslint-disable-next-line no-unused-vars
 	use( instrumentation ) {
