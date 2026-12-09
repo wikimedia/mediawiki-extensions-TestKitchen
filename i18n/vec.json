@@ -1,0 +1,10 @@
+{
+	"@metadata": {
+		"authors": [
+			"Vajotwo"
+		]
+	},
+	"testkitchen-desc": "Fornise i SDK PHP e JS de Test Kitchen, doparà dai sviłupadori par inplementar esperimenti e racołtar dati par łe anàłixi.",
+	"testkitchen-non-successful-response": "L’API de Test Kitchen ła ga retornà na risposta de eror.",
+	"testkitchen-api-empty-response-body": "L’API de Test Kitchen ła ga retornà na risposta co’l corpo vodo."
+}
