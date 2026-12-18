@@ -1,0 +1,10 @@
+{
+	"@metadata": {
+		"authors": [
+			"Dj"
+		]
+	},
+	"testkitchen-desc": "Biztosítja a PHP és JS Test Kitchen SDK-kat, amelyeket a fejlesztők kísérletek megvalósítására és elemzési célú adatgyűjtésre használnak.",
+	"testkitchen-non-successful-response": "A Test Kitchen API sikertelen választ adott.",
+	"testkitchen-api-empty-response-body": "A Test Kitchen API üres törzzsel rendelkező választ adott."
+}
