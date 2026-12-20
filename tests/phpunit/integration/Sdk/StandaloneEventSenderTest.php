@@ -3,6 +3,7 @@
 use MediaWiki\Config\HashConfig;
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Extension\TestKitchen\Sdk\StandaloneEventSender;
+use MediaWiki\Json\FormatJson;
 
 /**
  * @covers \MediaWiki\Extension\TestKitchen\Sdk\StandaloneEventSender

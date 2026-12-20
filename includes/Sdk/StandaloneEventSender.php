@@ -2,10 +2,10 @@
 
 namespace MediaWiki\Extension\TestKitchen\Sdk;
 
-use FormatJson;
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Context\RequestContext;
 use MediaWiki\Http\HttpRequestFactory;
+use MediaWiki\Json\FormatJson;
 use MediaWiki\Request\WebRequest;
 
 /**
