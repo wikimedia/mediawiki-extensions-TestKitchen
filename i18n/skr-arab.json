@@ -1,0 +1,10 @@
+{
+	"@metadata": {
+		"authors": [
+			"Tauqeerkhansurani"
+		]
+	},
+	"testkitchen-desc": "PHP تے JS Test Kitchen SDKs مہیا کریندا ہے، جیہڑے ڈویلپر تجربات تے ڈیٹا اکٹھا کرݨ نافذ کرݨ کیتے استعمال کریندے ہن۔",
+	"testkitchen-non-successful-response": "Test Kitchen API ہک غیر کامیاب جواب واپس کیتا۔",
+	"testkitchen-api-empty-response-body": "Test Kitchen API خالی متن نال ہک جواب واپس کیتا۔"
+}
